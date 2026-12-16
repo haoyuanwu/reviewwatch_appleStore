@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f6f7fb">
+    <meta name="description" content="在手机、平板和电脑查看多个 App 的审核状态、内购项目和提交记录。">
+    <title>ReviewWatch · App 审核看板</title>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/main.mjs"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="shell bar">
+        <a href="#board" class="brand" aria-label="ReviewWatch 审核看板"><img src="/logo.svg" alt="" width="37" height="37">ReviewWatch</a>
+        <nav aria-label="页面"><a id="navBoard" href="#board">审核看板</a><a id="navEvents" href="#events">变更记录</a></nav>
+        <div class="top-actions">
+          <button class="round" id="theme" aria-label="切换深色模式"></button>
+          <span class="divider"></span>
+          <button class="btn" id="account">接入账号</button>
+        </div>
+      </div>
+    </header>
+    <main class="shell" id="main">
+      <div class="page-intro">
+        <div class="title-line"><h1>审核总览</h1><button class="sample" id="sample">示例数据</button></div>
+        <div class="refresh-bar">
+          <span id="updated"></span>
+          <label class="dropdown auto" id="autoWrap"><span id="autoText"></span><select id="auto" aria-label="自动刷新间隔">
+            <option value="0">手动刷新</option><option value="10">每 10 分钟</option>
+            <option value="15" selected>每 15 分钟</option><option value="30">每 30 分钟</option>
+          </select></label>
+          <button class="btn primary" id="refresh">刷新</button>
+        </div>
+      </div>
+      <div id="notice" role="alert" hidden></div>
+      <section id="summary" class="panel summary" aria-label="各状态版本数"></section>
+      <div id="layout">
+        <section id="listPanel" class="panel" aria-label="App 列表">
+          <div class="toolbar">
+            <label class="search"><input placeholder="搜索 App 名称或 Bundle ID" id="query" type="search" aria-label="搜索 App 名称、Bundle ID 或版本号" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+            <div class="tools">
+              <label class="dropdown platform" id="platformWrap"><span id="platformText"></span><select id="platform" aria-label="筛选平台">
+                <option value="">全部平台</option><option value="IOS">iOS</option><option value="MAC_OS">macOS</option>
+                <option value="TV_OS">tvOS</option><option value="VISION_OS">visionOS</option>
+              </select></label>
+              <button class="tool" id="onlyStars" title="只看关注" aria-label="只看关注" aria-pressed="false"></button>
+              <label class="dropdown tool" id="sortWrap" title="排序方式"><select aria-label="排序方式" id="sort">
+                 <option value="default">关注优先</option><option value="action">需处理优先</option>
+                 <option value="date">提交时间从新到旧</option><option value="name">名称排序</option>
+              </select></label>
+            </div>
+          </div>
+          <div id="filterLabel" hidden></div>
+          <div id="table"></div>
+          <div class="list-foot"><span id="count"></span><span id="clockNote">时间按本机时区显示</span></div>
+        </section>
+        <div id="slot"><aside id="detail" class="panel" aria-label="审核详情"></aside></div>
+      </div>
+      <footer><span id="source"></span><button class="link quiet" id="about">数据说明</button></footer>
+    </main>
+    <dialog id="sheet" aria-label="审核详情"></dialog>
+    <dialog id="modal" aria-labelledby="dialogTitle"></dialog>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+    <noscript>请开启 JavaScript 以便在本机完成签名并查看审核状态。</noscript>
+  </body>
+</html>

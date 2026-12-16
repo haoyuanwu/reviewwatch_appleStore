@@ -1,0 +1,12 @@
+dist/
+*.tar.gz
+*.zip
+.env*
+!.env.example
+*.p8
+*.pem
+*.key
+*.log
+.DS_Store
+node_modules/
+coverage/
