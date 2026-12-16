@@ -5,12 +5,13 @@ import { join } from 'node:path';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const source=file=>readFile(join(root,file),'utf8');
 const modules=['art','keys','apple','queries','model','demo','main','view'];
+export const clientFiles=[
+  ['index.html','text/html'],['style.css','text/css'],['logo.svg','image/svg+xml'],
+  ['manifest.webmanifest','application/manifest+json'],...modules.map(n=>[n+'.mjs','text/javascript'])
+];
 export async function bundle(out=join(root,'dist')){
   const assets={};
-  for(const [name,type] of [
-    ['index.html','text/html'],['style.css','text/css'],['logo.svg','image/svg+xml'],
-    ['manifest.webmanifest','application/manifest+json'],...modules.map(n=>[n+'.mjs','text/javascript'])
-  ]){
+  for(const [name,type] of clientFiles){
     assets[name==='index.html'?'/':'/'+name]=[type+'; charset=utf-8',await source('src/'+name)];
   }
   const entry=(await source('worker/index.js'))
