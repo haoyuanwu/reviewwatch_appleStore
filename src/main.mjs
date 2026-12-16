@@ -377,7 +377,9 @@ function setup(){
       if(!file||file.size>8192||!file.name.toLowerCase().endsWith('.p8'))throw Error('请选择有效的 .p8 文件。');
       if(/^(SubscriptionKey|InAppPurchaseKey|APNsKey)_/i.test(file.name))throw Error('这是其他 Apple 服务的密钥，请改用 App Store Connect API 密钥。');
       if(team&&!issuer.value.trim())throw Error('使用团队密钥需要填写 Issuer ID。');
-      const next=await importAccount({issuer:team?issuer.value:'',kid:kid.value,pem:await file.text()});
+      if(!file.size)throw Error('所选文件为空，请选择已下载到本机的 .p8 文件。');
+      const pem=await file.text().catch(()=>{throw Error('无法打开文件，请先将 .p8 下载到本机后重新选择。')});
+      const next=await importAccount({issuer:team?issuer.value:'',kid:kid.value,pem});
       if(!form.isConnected||!modal.open)return;
       next.slot=crypto.randomUUID();
       candidate=createClient(next);connecting=candidate;

@@ -426,5 +426,5 @@ details p{margin:8px 0 0}
  .stat:not(.all) .stat-label:before{display:none}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-
-\n.issuer-title{display:flex;align-items:center;justify-content:space-between}.issuer-title a{font-size:.82rem;font-weight:400}\n
+.issuer-title{display:flex;align-items:center;justify-content:space-between;column-gap:12px;row-gap:4px;flex-wrap:wrap}
+.issuer-title a{font-size:.875rem;font-weight:400}

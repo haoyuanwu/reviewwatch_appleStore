@@ -9,21 +9,53 @@ const part=value=>base64url(encoder.encode(JSON.stringify(value)));
 export function idFromFile(name) {
   return /(?:^|_)([A-Z0-9]{10})\.p8$/i.exec(name)?.[1].toUpperCase() || '';
 }
+// Some Apple PKCS#8 files repeat prime256v1 in ECPrivateKey.parameters [0].
+// WebKit rejects that layout. Match the complete P-256 DER envelope before
+// removing only the redundant OID, keeping both the scalar and point intact.
+const p256Oid=[0x06,0x08,0x2a,0x86,0x48,0xce,0x3d,0x03,0x01,0x07];
+const params=[0xa0,p256Oid.length,...p256Oid];
+const publicPoint=[0xa1,0x44,0x03,0x42,0x00,0x04];
+function p256Header(extra){
+  return [
+    0x30,0x81,0x87+extra,0x02,0x01,0x00,
+    0x30,0x13,0x06,0x07,0x2a,0x86,0x48,0xce,0x3d,0x02,0x01,...p256Oid,
+    0x04,0x6d+extra,0x30,0x6b+extra,0x02,0x01,0x01,0x04,0x20,
+  ];
+}
+function normalizeP256(bytes){
+  const matches=(offset,part)=>part.every((v,i)=>bytes[offset+i]===v);
+  const header=p256Header(params.length);
+  const afterScalar=header.length+32;
+  const pointOffset=afterScalar+params.length;
+  if(bytes.length!==pointOffset+publicPoint.length+64 ||
+      !matches(0,header) || !matches(pointOffset,publicPoint))return bytes;
+  if(!matches(afterScalar,params))throw Error('私钥中的曲线参数不一致，请选择 Apple 下载的原始 .p8 文件。');
+  bytes.set(p256Header(0));
+  bytes.copyWithin(afterScalar,pointOffset);
+  return bytes.subarray(0,bytes.length-params.length);
+}
+
 export async function importAccount({issuer='',kid,pem}) {
   if(!globalThis.crypto?.subtle)throw Error('请使用 HTTPS 网址或在本机 localhost 打开。');
   kid=kid.trim().toUpperCase();
   issuer=issuer.trim();
   if(!/^[A-Z0-9]{10}$/.test(kid))throw Error('Key ID 应为 10 位字母或数字。');
   if(issuer&&!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(issuer))throw Error('请填写完整的 Issuer ID。个人密钥无需此字段。');
+  const data=/^-----BEGIN PRIVATE KEY-----\s+([a-zA-Z0-9+/=\s]+)-----END PRIVATE KEY-----$/.exec(pem.trim());
+  if(!data)throw Error('无法读取私钥格式，请选择从 App Store Connect 下载的原始 .p8 文件。');
   let buffer;
   try{
-    const data=/^-----BEGIN PRIVATE KEY-----\s+([a-zA-Z0-9+/=\s]+)-----END PRIVATE KEY-----$/.exec(pem.trim());
-    if(!data)throw Error();
     buffer=Uint8Array.from(atob(data[1].replace(/\s+/g,'')),c=>c.charCodeAt(0));
-    const key=await crypto.subtle.importKey('pkcs8',buffer,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  }catch{throw Error('私钥内容不完整，请重新选择原始 .p8 文件。')}
+  try{
+    const der=normalizeP256(buffer);
+    const key=await crypto.subtle.importKey('pkcs8',der,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
     return {key,kid,issuer};
-  }catch{throw Error('无法读取文件，请选择 App Store Connect API 的 .p8 私钥。')}
-  finally{buffer?.fill(0)}
+  }catch(err){
+    if(err.name==='NotSupportedError')throw Error('此浏览器不支持 P-256 密钥，请更新浏览器后重试。');
+    if(err.name==='DataError'||err.name==='OperationError')throw Error('浏览器无法导入这把密钥，请确认它是 App Store Connect API 的 P-256 私钥。');
+    throw err;
+  }finally{buffer.fill(0)}
 }
 
 export async function signedRequest(account,action,id='',cursor='') {

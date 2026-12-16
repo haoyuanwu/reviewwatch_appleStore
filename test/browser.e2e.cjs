@@ -80,8 +80,18 @@ function apple(url,opts){
    await page.goto(base);await when('.select-row');
    assert.equal(await page.locator('.select-row').count(),8);assert.equal(received,0);
    await $('#account').click();await when('.key-guide');await $('[data-connect]').click();
-   await when('#issuer');await $('#p8').setInputFiles(fixture);assert.equal(await $('#kid').inputValue(),'ABCD123456');
+   await when('#issuer');
+   assert.equal(await $('.issuer-title').evaluate(el=>getComputedStyle(el).display),'flex');
+   await $('#p8').setInputFiles({...fixture,buffer:Buffer.alloc(0)});
    await $('#issuer').fill('12345678-1234-1234-1234-123456789abc');
+   await $('#keys .submit').click();await when('#formError');
+   assert.match(await $('#formError').textContent(),/文件为空/);
+   assert.equal(received,0);
+   const appleDer=Buffer.concat([Buffer.from('308193020100301306072a8648ce3d020106082a8648ce3d0301070479','hex'),
+     privateKey.export({type:'sec1',format:'der'})]);
+   const applePem=['-----BEGIN PRIVATE KEY-----',...appleDer.toString('base64').match(/.{1,64}/g),'-----END PRIVATE KEY-----',''].join('\n');
+   await $('#p8').setInputFiles({...fixture,buffer:Buffer.from(applePem)});
+   assert.equal(await $('#kid').inputValue(),'ABCD123456');
    reject=true;await $('#keys .submit').click();await when('#formError');
    assert.match(await $('#formError').textContent(),/鉴权/);
    assert(!/do not expose/.test(await page.content()));

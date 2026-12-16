@@ -50,6 +50,39 @@ test('P-256 local signing, non-exportable key, personal vs team claims',async()=
   await assert.rejects(importAccount({...team,issuer:'x'}),/Issuer ID/);
   await assert.rejects(importAccount({...team,kid:'x'}),/Key ID/);
 });
+test('Apple-style PKCS#8 imports in WebKit without altering the key pair',async t=>{
+  // The SEC1 export includes [0] prime256v1. Embed it as Apple does in PKCS#8.
+  const encoded=Buffer.concat([
+    Buffer.from('308193020100301306072a8648ce3d020106082a8648ce3d0301070479','hex'),
+    kp.privateKey.export({format:'der',type:'sec1'})
+  ]);
+  const asPem=der=>['-----BEGIN PRIVATE KEY-----',...der.toString('base64').match(/.{1,64}/g),
+    '-----END PRIVATE KEY-----',''].join('\r\n');
+  const original=crypto.subtle.importKey.bind(crypto.subtle);
+  let count=0;
+  t.mock.method(crypto.subtle,'importKey',async (format,bytes,...options)=>{
+    count++;
+    assert.equal(format,'pkcs8');
+    assert.equal(bytes.length,138);
+    assert.ok(Buffer.from(bytes).equals(kp.privateKey.export({type:'pkcs8',format:'der'})));
+    return original(format,bytes,...options);
+  });
+  const imported=await importAccount({...team,pem:asPem(encoded)});
+  assert.equal(imported.key.extractable,false);
+  verifySigned(await signedRequest(imported,'apps'));
+  assert.equal(count,1);
+  const conflicting=Buffer.from(encoded);
+  conflicting[conflicting.indexOf(Buffer.from('a00a06082a8648ce3d030107','hex'))+11]^=1;
+  await assert.rejects(importAccount({...team,pem:asPem(conflicting)}),/曲线参数不一致/);
+  assert.equal(count,1);
+});
+test('distinguishes bad PEM, invalid Base64 and an unsupported key curve',async()=>{
+  const badPem='-----BEGIN PRIVATE KEY-----\nA\n-----END PRIVATE KEY-----';
+  await assert.rejects(importAccount({...team,pem:''}),/无法读取私钥格式/);
+  await assert.rejects(importAccount({...team,pem:badPem}),/不完整/);
+  const badCurve=generateKeyPairSync('ec',{namedCurve:'P-384'}).privateKey.export({format:'pem',type:'pkcs8'});
+  await assert.rejects(importAccount({...team,pem:badCurve}),/P-256/);
+});
 test('relay restricts method, origin, path and exact per-request scope',async()=>{
   const token=await signedRequest(account,'apps');
   assert.ok(isNarrowToken(token.token,appleRequest('apps')));
